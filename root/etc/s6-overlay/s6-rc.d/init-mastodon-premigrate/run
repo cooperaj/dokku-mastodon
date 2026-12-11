@@ -1,0 +1,20 @@
+#!/usr/bin/with-contenv bash
+# shellcheck shell=bash
+
+#
+# Runs Mastodon's pre-deployment migrations before the image's own
+# init-mastodon-config runs `rails db:prepare` (which runs everything,
+# including post-deployment migrations). This gives the two-stage upgrade
+# the linuxserver docs require for 4.7 -> 5.0 inside a single container
+# start, which is all Dokku gives us. A no-op when nothing is pending.
+#
+
+if [[ ${SIDEKIQ_ONLY,,} == "true" ]]; then
+    exit 0
+fi
+
+cd /app/www || exit 1
+
+echo "**** running pre-deployment migrations ****"
+SKIP_POST_DEPLOYMENT_MIGRATIONS=true \
+    s6-setuidgid abc /usr/local/bin/bundle exec rails db:migrate
